@@ -16,6 +16,12 @@
 - 运行摘要显示申请预装的插件；目标生成 `.manifest` 时，发布前会检查勾选的应用是否在清单里。预装不等于已配置或启用服务。
 - 如网页仍显示主分支的旧表单，可以在已登录的 GitHub CLI 中运行 `gh workflow run -R iiidcc/AutoBuildImmortalWrt --ref 自用`，再按提示选择工作流和插件。不要在主分支提交或运行来代替自用分支。
 
+### x86-64 固件下载
+
+24.10 和 25.12 的 ISO 安装镜像、IMG 固件统一上传到 [Autobuild-x86-64](https://github.com/iiidcc/AutoBuildImmortalWrt/releases/tag/Autobuild-x86-64)。新文件名含版本、北京时间、运行 ID 和重试次数，同名不覆盖。每次运行的摘要会列出下载链接和 SHA-256。
+
+请从 **Run workflow → 自用** 发起新构建，不要从修改前的旧任务点 **Re-run jobs**，旧任务仍使用原来的发布规则。
+
 ---
 
 # [新手指导](https://github.com/wukongdaily/AutoBuildImmortalWrt/wiki) 👈🏻

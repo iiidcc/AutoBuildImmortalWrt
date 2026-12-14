@@ -1,0 +1,65 @@
+name: 补回 x86-64 两个 ISO（仅限本次迁移）
+on:
+  push:
+    branches: ['自用']
+    paths: ['.github/workflows/restore-x86-iso-once.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  restore:
+    if: github.repository == 'iiidcc/AutoBuildImmortalWrt' && github.event.before == '10ed6bf4d922d566e80f525b12aff1967700ac8f' && github.run_attempt == '1'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: 从原 24.10.6 任务取回固件，按上传摘要校验
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16818639818/zip" > firmware.zip
+          echo '39062569de60d99b0a267758f01095a01b5c37127cffda4f0638a00157a429a9  firmware.zip' | sha256sum -c -
+          image=immortalwrt-24.10.6-x86-64-generic-squashfs-combined-efi.img.gz
+          test "$(unzip -Z1 firmware.zip)" = "$image"
+          unzip -q firmware.zip "$image"
+          test -s "$image"
+
+      - uses: actions/checkout@v6
+        with:
+          repository: wukongdaily/img-installer
+          ref: 361ea6138094a2417e62edd01f73fa1160e93e01
+          path: img-installer
+          persist-credentials: false
+
+      - name: 重新封装 24.10.6，不重新编译固件
+        working-directory: img-installer
+        run: |
+          chmod +x custom.sh supportFiles/custom/build.sh
+          bash autobuild/autobuild.sh ../immortalwrt-24.10.6-x86-64-generic-squashfs-combined-efi.img.gz
+          test -s output/custom-installer-x86_64.iso
+
+      - name: 解出 ISO 内的 IMG，与原固件逐字节比较
+        shell: bash
+        run: |
+          if ! command -v xorriso || ! command -v unsquashfs; then
+            sudo apt-get -o Acquire::Retries=3 update -qq
+            sudo apt-get -y install xorriso squashfs-tools
+          fi
+          xorriso -osirrox on -indev img-installer/output/custom-installer-x86_64.iso -extract /live/filesystem.squashfs "$RUNNER_TEMP/system.squashfs"
+          test -s img-installer/imm/custom.img
+          unsquashfs -cat "$RUNNER_TEMP/system.squashfs" mnt/custom.img | cmp - img-installer/imm/custom.img
+          sha256sum img-installer/imm/custom.img
+
+      - name: 校验原 25.12.2 ISO，只追加两份新附件
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download Custom-Installer-x86_64-ISO --repo "$GITHUB_REPOSITORY" --pattern custom-installer-x86_64.iso
+          echo '61afb497795d9a88ba2a535f4abcedee338ac32fff4a023890dd477153fa5bec  custom-installer-x86_64.iso' | sha256sum -c -
+          bash .github/scripts/publish-x86.sh 24.10.6 img-installer/output/custom-installer-x86_64.iso
+          bash .github/scripts/publish-x86.sh 25.12.2 custom-installer-x86_64.iso

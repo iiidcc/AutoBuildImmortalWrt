@@ -179,50 +179,40 @@ jobs:
               -e PPPOE_ACCOUNT=${{ inputs.pppoe_account }} \
               -e PPPOE_PASSWORD=${{ inputs.pppoe_password }} \
           immortalwrt/imagebuilder:x86-64-openwrt-${luci_version} /bin/bash /home/build/immortalwrt/build.sh
-         
 
-      - name: ✅ 复制固件到根目录
-        run: |
-          cp ${{ github.workspace }}/bin/targets/x86/64/*squashfs-combined-efi.img.gz ${{ github.workspace }}
-
-      - name: ✅ 上传固件到 artifact (for ISO generation)
+      - name: 保存本次 ISO 对应的固件
         uses: actions/upload-artifact@v6
         with:
           name: firmware-img
-          path: |
-            *.img.gz
+          path: bin/targets/x86/64/immortalwrt-${{ inputs.luci_version }}-x86-64-generic-squashfs-combined-efi.img.gz
+          if-no-files-found: error
 
   build_installer_iso:
     runs-on: ubuntu-22.04
     needs: build_immortalwrt
+    env:
+      VERSION: ${{ inputs.luci_version }}
 
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
       - name: Download firmware artifact
         uses: actions/download-artifact@v7
         with:
           name: firmware-img
 
-      - name: ⏬ 同步 img-installer 项目 准备制作ISO
+      - name: 制作与固件版本一致的 ISO
         run: |
-          git clone https://github.com/wukongdaily/img-installer.git
+          firmware_file="immortalwrt-$VERSION-x86-64-generic-squashfs-combined-efi.img.gz"
+          test -s "$firmware_file"
+          git clone --depth 1 https://github.com/wukongdaily/img-installer.git
           cd img-installer
-
-      - name: Set executable permissions for scripts
-        run: |
-          chmod +x "${{ github.workspace }}/img-installer/custom.sh"
-          chmod +x "${{ github.workspace }}/img-installer/supportFiles/custom/build.sh"
-
-      - name: ✅ 制作 ISO
-        run: |
-          firmware_file=$(ls *squashfs-combined-efi.img.gz)
-          cd img-installer
+          chmod +x custom.sh supportFiles/custom/build.sh
           bash autobuild/autobuild.sh "../$firmware_file"
 
-      - name: 🚀 上传 ISO 到 Release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: "Custom-Installer-x86_64-ISO"
-          body_path: "${{ github.workspace }}/img-installer/autobuild/info.md"
-          files: |
-            img-installer/output/custom-installer-x86_64.iso
-          token: "${{ secrets.GITHUB_TOKEN }}"
+      - name: 追加 ISO 到 Autobuild-x86-64（不覆盖旧文件）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/publish-x86.sh "$VERSION" img-installer/output/custom-installer-x86_64.iso
