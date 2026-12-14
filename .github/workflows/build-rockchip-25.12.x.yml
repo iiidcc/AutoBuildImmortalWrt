@@ -95,20 +95,6 @@ on:
           - '2G'
           - '3G'
           - '4G'
-      enable_store:
-        description: "集成 store 商店"
-        required: false
-        type: boolean
-        default: false
-      include_docker:
-        description: |
-          是否编译 Docker 插件
-        required: true
-        default: 'yes'
-        type: choice
-        options:
-          - 'yes'
-          - 'no'
       enable_pppoe:
         description: "是否配置PPPoE拨号信息?"
         required: true
@@ -123,6 +109,80 @@ on:
       pppoe_password:
         description: "宽带密码 (若启用PPPoE)"
         required: false
+      # plugins:begin
+      enable_store:
+        description: "iStore 软件商店"
+        type: boolean
+        default: false
+      plugin_quickstart:
+        description: "QuickStart 首页与网络向导（含 iStore）"
+        type: boolean
+        default: false
+      include_docker:
+        description: "Docker + Dockerman 容器管理"
+        type: boolean
+        default: true
+      plugin_advancedplus:
+        description: "进阶设置 AdvancedPlus（替代 Argon 设置）"
+        type: boolean
+        default: false
+      plugin_wol:
+        description: "WOL 网络唤醒"
+        type: boolean
+        default: false
+      plugin_upnp:
+        description: "UPnP 自动端口映射"
+        type: boolean
+        default: false
+      plugin_samba4:
+        description: "Samba 4 文件共享"
+        type: boolean
+        default: false
+      plugin_ddns_go:
+        description: "DDNS-GO 动态域名"
+        type: boolean
+        default: false
+      plugin_zerotier:
+        description: "ZeroTier 组网"
+        type: boolean
+        default: false
+      plugin_tailscale:
+        description: "Tailscale 组网"
+        type: boolean
+        default: false
+      plugin_adguardhome:
+        description: "AdGuard Home 广告过滤"
+        type: boolean
+        default: false
+      plugin_smartdns:
+        description: "SmartDNS"
+        type: boolean
+        default: false
+      plugin_mosdns:
+        description: "MosDNS"
+        type: boolean
+        default: false
+      plugin_openclash:
+        description: "OpenClash"
+        type: boolean
+        default: false
+      plugin_passwall:
+        description: "PassWall"
+        type: boolean
+        default: false
+      plugin_passwall2:
+        description: "PassWall 2"
+        type: boolean
+        default: false
+      plugin_ssr_plus:
+        description: "SSR Plus+"
+        type: boolean
+        default: false
+      plugin_homeproxy:
+        description: "HomeProxy"
+        type: boolean
+        default: false
+      # plugins:end
 
 permissions:
   contents: write
@@ -135,8 +195,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
+      - name: 选择固件插件
+        run: python3 .github/scripts/plugins.py
+
       - name: Set executable permissions
-        run: chmod +x ${{ github.workspace }}/rockchip/build24.sh
+        run: chmod +x ${{ github.workspace }}/rockchip/build25.sh
       
       - name: Save Custom Router IP into OpenWrt files
         run: |
@@ -154,26 +217,9 @@ jobs:
             fi
           fi
 
-      - name: Enable Store integration
-        run: |
-          if [ "${{ github.event.inputs.enable_store }}" == "true" ]; then
-            echo 'CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-store"' >> shell/apk-custom-packages.sh
-            echo "✅ 已追加 luci-app-store"
-          else
-            echo "❎ 未启用 luci-app-store"
-          fi
-      - name: Check Docker
-        run: |
-          if [[ "${{ inputs.include_docker }}" == "yes" ]]; then
-             echo 'CUSTOM_PACKAGES="$CUSTOM_PACKAGES docker"' >> shell/custom-packages.sh
-             echo "✅ 已为Rockchip平台补充 docker 组件"
-          fi
-      
-
       - name: Building Rockchip ImmortalWrt 25.12.x
         run: |
           profile="${{ github.event.inputs.profile }}"
-          include_docker="${{ github.event.inputs.include_docker }}"
           rootfs_partsize="${{ github.event.inputs.rootfs_partsize }}"
           case "$rootfs_partsize" in
             1G)
@@ -201,8 +247,8 @@ jobs:
               -v "${{ github.workspace }}/rockchip/imm25.config:/home/build/immortalwrt/.config" \
               -v "${{ github.workspace }}/shell:/home/build/immortalwrt/shell" \
               -v "${{ github.workspace }}/rockchip/build25.sh:/home/build/immortalwrt/build.sh" \
+              -e WRT_PLUGINS -e INCLUDE_DOCKER \
               -e PROFILE=$profile \
-              -e INCLUDE_DOCKER=$include_docker \
               -e ROOTFS_PARTSIZE=$ROOTFS_SIZE \
               -e ENABLE_PPPOE=${{ inputs.enable_pppoe }} \
               -e PPPOE_ACCOUNT=${{ inputs.pppoe_account }} \
@@ -221,7 +267,7 @@ jobs:
           - 🔑 **密码**: 无
           EOF
 
-          if [ "${{ github.event.inputs.include_docker }}" == "yes" ]; then
+          if [ "$INCLUDE_DOCKER" == "yes" ]; then
             extra_content="#### 默认带docker"
             echo -e "\n$extra_content" >> ${{ github.workspace }}/router-info.md
           else

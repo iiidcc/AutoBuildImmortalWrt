@@ -50,8 +50,6 @@ on:
           - xiaomi_mi-router-ax3000t-ubootmod
           - xiaomi_mi-router-wr30u-stock
           - xiaomi_mi-router-wr30u-ubootmod
-          - xiaomi_mi-router-wr30u-112m-nmbm
-          - xiaomi_redmi-router-ax6000
           - xiaomi_redmi-router-ax6000-stock
           - xiaomi_redmi-router-ax6000-ubootmod
           - qnap_301w
@@ -492,20 +490,6 @@ on:
         description: "请设置路由器的管理地址 格式:192.168.x.1 或 10.x.x.1"
         required: true
         default: "192.168.100.1"
-      enable_store:
-        description: "集成 store 商店"
-        required: false
-        type: boolean
-        default: false
-      include_docker:
-        description: |
-          是否编译 Docker 插件
-        required: true
-        default: 'no'
-        type: choice
-        options:
-          - 'yes'
-          - 'no'
       enable_pppoe:
         description: "是否配置PPPoE拨号信息?"
         required: true
@@ -520,7 +504,80 @@ on:
       pppoe_password:
         description: "宽带密码 (若启用PPPoE)"
         required: false
-
+      # plugins:begin
+      enable_store:
+        description: "iStore 软件商店"
+        type: boolean
+        default: false
+      plugin_quickstart:
+        description: "QuickStart 首页与网络向导（含 iStore） · 仅 ARM64"
+        type: boolean
+        default: false
+      include_docker:
+        description: "Docker + Dockerman（MT7621 不支持）"
+        type: boolean
+        default: false
+      plugin_advancedplus:
+        description: "进阶设置 AdvancedPlus（替代 Argon 设置）"
+        type: boolean
+        default: false
+      plugin_wol:
+        description: "WOL 网络唤醒"
+        type: boolean
+        default: false
+      plugin_upnp:
+        description: "UPnP 自动端口映射"
+        type: boolean
+        default: false
+      plugin_samba4:
+        description: "Samba 4 文件共享"
+        type: boolean
+        default: false
+      plugin_ddns_go:
+        description: "DDNS-GO 动态域名"
+        type: boolean
+        default: false
+      plugin_zerotier:
+        description: "ZeroTier 组网"
+        type: boolean
+        default: false
+      plugin_tailscale:
+        description: "Tailscale 组网"
+        type: boolean
+        default: false
+      plugin_adguardhome:
+        description: "AdGuard Home 广告过滤"
+        type: boolean
+        default: false
+      plugin_smartdns:
+        description: "SmartDNS"
+        type: boolean
+        default: false
+      plugin_mosdns:
+        description: "MosDNS"
+        type: boolean
+        default: false
+      plugin_openclash:
+        description: "OpenClash"
+        type: boolean
+        default: false
+      plugin_passwall:
+        description: "PassWall"
+        type: boolean
+        default: false
+      plugin_passwall2:
+        description: "PassWall 2 · 仅 ARM64"
+        type: boolean
+        default: false
+      plugin_ssr_plus:
+        description: "SSR Plus+ · 仅 ARM64"
+        type: boolean
+        default: false
+      plugin_homeproxy:
+        description: "HomeProxy"
+        type: boolean
+        default: false
+      # plugins:end
 
 permissions:
   contents: write
@@ -532,6 +589,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+
+      - name: 选择固件插件
+        run: python3 .github/scripts/plugins.py
 
       - name: Set executable permissions
         run: |
@@ -553,21 +613,10 @@ jobs:
               exit 1
             fi
           fi
-      - name: Enable Store integration
-        run: |
-          if [ "${{ github.event.inputs.enable_store }}" == "true" ]; then
-            echo 'CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-store"' >> shell/apk-custom-packages.sh
-            echo "✅ 已追加 luci-app-store"
-          else
-            echo "❎ 未启用 luci-app-store"
-          fi
-      
-    
       - name: Build Wireless ImmortalWrt 25.12.x
         run: | 
           profile="${{ github.event.inputs.profile }}"
           echo "Building for profile: $profile"
-          include_docker="${{ github.event.inputs.include_docker }}"
           # 默认平台
           echo "platform=mediatek/filogic" >> $GITHUB_ENV
 
@@ -646,8 +695,8 @@ jobs:
               -v "${{ github.workspace }}/custom:/home/build/immortalwrt/files/etc/config" \
               -v "${{ github.workspace }}/shell:/home/build/immortalwrt/shell" \
               -v "${{ github.workspace }}/mediatek-filogic/build25.sh:/home/build/immortalwrt/build.sh" \
+              -e WRT_PLUGINS -e INCLUDE_DOCKER -e WRT_TARGET="$tag" \
               -e PROFILE=$profile \
-              -e INCLUDE_DOCKER=$include_docker \
               -e ENABLE_PPPOE=${{ inputs.enable_pppoe }} \
               -e PPPOE_ACCOUNT=${{ inputs.pppoe_account }} \
               -e PPPOE_PASSWORD=${{ inputs.pppoe_password }} \
@@ -656,7 +705,7 @@ jobs:
 
       - name: Create info
         run: |
-          if [ "${{ github.event.inputs.include_docker }}" == "yes" ]; then
+          if [ "$INCLUDE_DOCKER" == "yes" ]; then
             extra_content="### 默认带docker"
             echo -e "\n $extra_content" >> ${{ github.workspace }}/mediatek-filogic/info.md
           else

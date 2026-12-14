@@ -1,3 +1,23 @@
+## 自用分支 · 按需预装
+
+在 [Actions](https://github.com/iiidcc/AutoBuildImmortalWrt/actions) 选择对应机型的 **Build** 工作流，点 **Run workflow**，先把 **Branch** 切换为 **自用**，再勾选插件并运行。15 个构建入口共用以下 18 项：
+
+| 用途 | 复选框 |
+| --- | --- |
+| 管理 | iStore、QuickStart、Docker + Dockerman、AdvancedPlus |
+| 局域网 | WOL、UPnP、Samba 4 |
+| 域名与组网 | DDNS-GO、ZeroTier、Tailscale |
+| DNS | AdGuard Home、SmartDNS、MosDNS |
+| 网络 | OpenClash、PassWall、PassWall 2、SSR Plus+、HomeProxy |
+
+- 新增项默认不选。iStore、Docker 沿用各机型原先的默认值；QuickStart 自动带上 iStore。AdvancedPlus 替代独立 Argon 设置，保留主题。基础固件、软件依赖和手动添加的包仍会保留。
+- 无线机型按实际平台选包。当前第三方源仅为 ARM64 无线路由提供 QuickStart、PassWall 2、SSR Plus+；MT7621 也不支持 Docker。选到这些组合会停止并提示。小闪存机型请按可用空间选装。
+- N1、电视盒子和开发板不要勾选「跳过 ImageBuilder」，否则直接使用预制底包，插件选择和首次启动署名不会写入。自行构建的固件在首次启动时写入 `Packaged by 小钢炮博客`。
+- 运行摘要显示申请预装的插件；目标生成 `.manifest` 时，发布前会检查勾选的应用是否在清单里。预装不等于已配置或启用服务。
+- 如网页仍显示主分支的旧表单，可以在已登录的 GitHub CLI 中运行 `gh workflow run -R iiidcc/AutoBuildImmortalWrt --ref 自用`，再按提示选择工作流和插件。不要在主分支提交或运行来代替自用分支。
+
+---
+
 # [新手指导](https://github.com/wukongdaily/AutoBuildImmortalWrt/wiki) 👈🏻
 # ImmortalWrt-ImageBuilder
 

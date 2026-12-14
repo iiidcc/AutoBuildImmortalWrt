@@ -25,25 +25,84 @@ on:
           - 24.10.4
           - 24.10.5
           - 24.10.6
-      enable_store:
-        description: "集成 store 商店"
-        required: false
-        type: boolean
-        default: true
-      include_docker:
-        description: |
-          是否编译 Docker 插件
-        required: true
-        default: 'no'
-        type: choice
-        options:
-          - 'yes'
-          - 'no'
       size:
         description: '请输入要编译固件大小 单位(MB)'
         required: true
         default: '1024'
-
+      # plugins:begin
+      enable_store:
+        description: "iStore 软件商店"
+        type: boolean
+        default: true
+      plugin_quickstart:
+        description: "QuickStart 首页与网络向导（含 iStore）"
+        type: boolean
+        default: false
+      include_docker:
+        description: "Docker + Dockerman 容器管理"
+        type: boolean
+        default: false
+      plugin_advancedplus:
+        description: "进阶设置 AdvancedPlus（替代 Argon 设置）"
+        type: boolean
+        default: false
+      plugin_wol:
+        description: "WOL 网络唤醒"
+        type: boolean
+        default: false
+      plugin_upnp:
+        description: "UPnP 自动端口映射"
+        type: boolean
+        default: false
+      plugin_samba4:
+        description: "Samba 4 文件共享"
+        type: boolean
+        default: false
+      plugin_ddns_go:
+        description: "DDNS-GO 动态域名"
+        type: boolean
+        default: false
+      plugin_zerotier:
+        description: "ZeroTier 组网"
+        type: boolean
+        default: false
+      plugin_tailscale:
+        description: "Tailscale 组网"
+        type: boolean
+        default: false
+      plugin_adguardhome:
+        description: "AdGuard Home 广告过滤"
+        type: boolean
+        default: false
+      plugin_smartdns:
+        description: "SmartDNS"
+        type: boolean
+        default: false
+      plugin_mosdns:
+        description: "MosDNS"
+        type: boolean
+        default: false
+      plugin_openclash:
+        description: "OpenClash"
+        type: boolean
+        default: false
+      plugin_passwall:
+        description: "PassWall"
+        type: boolean
+        default: false
+      plugin_passwall2:
+        description: "PassWall 2"
+        type: boolean
+        default: false
+      plugin_ssr_plus:
+        description: "SSR Plus+"
+        type: boolean
+        default: false
+      plugin_homeproxy:
+        description: "HomeProxy"
+        type: boolean
+        default: false
+      # plugins:end
 
 permissions:
   contents: write
@@ -56,19 +115,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
+      - name: 选择固件插件
+        run: python3 .github/scripts/plugins.py
+
       - name: Set executable permissions
         run: |
           chmod +x ${{ github.workspace }}/raspberrypi/24.10/build.sh
-      
-      - name: Enable Store integration
-        run: |
-          if [ "${{ github.event.inputs.enable_store }}" == "true" ]; then
-            echo 'CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-store"' >> shell/custom-packages.sh
-            echo "✅ 已追加 luci-app-store"
-          else
-            echo "❎ 未启用 luci-app-store"
-          fi
-      
       
       - name: Build raspberrypi ImmortalWrt 24.10.x
         run: |
@@ -93,7 +145,6 @@ jobs:
             tag=bcm27xx-bcm2712-openwrt-${luci_version}
             echo "cpu=bcm2712" >> $GITHUB_ENV
           fi
-          include_docker="${{ github.event.inputs.include_docker }}"
           size="${{ github.event.inputs.size }}"
           
           IFS=',' read -r -a profile_array <<< "$profiles"
@@ -107,9 +158,9 @@ jobs:
               -v "${{ github.workspace }}/arch/$ARCH:/home/build/immortalwrt/files/etc/opkg/arch.conf" \
               -v "${{ github.workspace }}/shell:/home/build/immortalwrt/shell" \
               -v "${{ github.workspace }}/raspberrypi/24.10/build.sh:/home/build/openwrt/build.sh" \
+              -e WRT_PLUGINS -e INCLUDE_DOCKER \
               -e PROFILE=$profile \
               -e LUCI_VERSION=$luci_version \
-              -e INCLUDE_DOCKER=$include_docker \
               -e ROOTSIZE=$size \
               immortalwrt/imagebuilder:$tag /bin/bash /home/build/openwrt/build.sh
           done
@@ -117,7 +168,7 @@ jobs:
       
       - name: Create info
         run: |
-          if [ "${{ github.event.inputs.include_docker }}" == "yes" ]; then
+          if [ "$INCLUDE_DOCKER" == "yes" ]; then
             extra_content="### 默认带docker"
             echo -e "\n $extra_content" >> ${{ github.workspace }}/info.md
           else
